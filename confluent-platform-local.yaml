@@ -1,0 +1,264 @@
+apiVersion: platform.confluent.io/v1beta1
+kind: KRaftController
+metadata:
+  name: kraftcontroller
+  namespace: confluent
+spec:
+  replicas: 1
+  dataVolumeCapacity: 1Gi
+  image:
+    application: confluentinc/cp-server:8.3.1
+    init: confluentinc/confluent-init-container:3.3.0
+  telemetry:
+    global: true
+  podTemplate:
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "512Mi"
+      limits:
+        cpu: "500m"
+        memory: "1Gi"
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: Kafka
+metadata:
+  name: kafka
+  namespace: confluent
+  annotations:
+    platform.confluent.io/roll-precheck: "disable"
+    platform.confluent.io/enable-shrink: "false"
+spec:
+  replicas: 1
+  dataVolumeCapacity: 2Gi
+  image:
+    application: confluentinc/cp-server:8.3.1
+    init: confluentinc/confluent-init-container:3.3.0
+  telemetry:
+    global: true
+  configOverrides:
+    server:
+      - metric.reporters=io.confluent.metrics.reporter.ConfluentMetricsReporter,org.apache.kafka.common.metrics.JmxReporter,io.confluent.telemetry.reporter.TelemetryReporter
+      - confluent.telemetry.enabled=true
+      - confluent.telemetry.reporter.topic.replicas=1
+      - confluent.telemetry.external.client.metrics.push.enabled=true
+      - confluent.telemetry.external.client.metrics.delta.temporality=false
+      - confluent.telemetry.external.client.metrics.subscription.interval.ms.list=60000
+      - confluent.telemetry.external.client.metrics.subscription.metrics.list=org.apache.kafka.consumer.fetch.manager.fetch.latency.avg,org.apache.kafka.consumer.connection.creation.total,org.apache.kafka.consumer.fetch.manager.fetch.total,org.apache.kafka.consumer.fetch.manager.bytes.consumed.rate,org.apache.kafka.producer.bufferpool.wait.ratio,org.apache.kafka.producer.record.queue.time.avg,org.apache.kafka.producer.request.latency.avg,org.apache.kafka.producer.produce.throttle.time.avg,org.apache.kafka.producer.connection.creation.total,org.apache.kafka.producer.request.total,org.apache.kafka.producer.topic.byte.rate,org.apache.kafka.consumer.share.fetch.manager.fetch.latency.avg,org.apache.kafka.consumer.share.fetch.manager.fetch.total,org.apache.kafka.consumer.share.fetch.manager.bytes.consumed.rate
+      - confluent.telemetry.exporter._c3.metrics.include=io.confluent.kafka.server.request.(?!.*delta).*|io.confluent.kafka.server.socket_server.connections|io.confluent.kafka.server.server.broker.state|io.confluent.kafka.server.replica.manager.leader.count|io.confluent.kafka.server.request.queue.size|io.confluent.kafka.server.broker.topic.failed.produce.requests.rate.1.min|io.confluent.kafka.server.tier.archiver.total.lag|io.confluent.kafka.server.request.total.time.ms.p99|io.confluent.kafka.server.broker.topic.failed.fetch.requests.rate.1.min|io.confluent.kafka.server.broker.topic.total.fetch.requests.rate.1.min|io.confluent.kafka.server.partition.caught.up.replicas.count|io.confluent.kafka.server.partition.observer.replicas.count|io.confluent.kafka.server.tier.tasks.num.partitions.in.error|io.confluent.kafka.server.broker.topic.bytes.out.rate.1.min|io.confluent.kafka.server.request.total.time.ms.p95|io.confluent.kafka.server.controller.active.controller.count|io.confluent.kafka.server.session.expire.listener.zookeeper.disconnects.total|io.confluent.kafka.server.request.total.time.ms.p999|io.confluent.kafka.server.controller.active.broker.count|io.confluent.kafka.server.request.handler.pool.request.handler.avg.idle.percent.rate.1.min|io.confluent.kafka.server.session.expire.listener.zookeeper.disconnects.rate.1.min|io.confluent.kafka.server.controller.unclean.leader.elections.rate.1.min|io.confluent.kafka.server.replica.manager.partition.count|io.confluent.kafka.server.controller.unclean.leader.elections.total|io.confluent.kafka.server.partition.replicas.count|io.confluent.kafka.server.broker.topic.total.produce.requests.rate.1.min|io.confluent.kafka.server.controller.offline.partitions.count|io.confluent.kafka.server.socket.server.network.processor.avg.idle.percent|io.confluent.kafka.server.partition.under.replicated|io.confluent.kafka.server.log.log.start.offset|io.confluent.kafka.server.log.tier.size|io.confluent.kafka.server.log.size|io.confluent.kafka.server.tier.fetcher.bytes.fetched.total|io.confluent.kafka.server.request.total.time.ms.p50|io.confluent.kafka.server.tenant.consumer.lag.offsets|io.confluent.kafka.server.session.expire.listener.zookeeper.expires.rate.1.min|io.confluent.kafka.server.log.log.end.offset|io.confluent.kafka.server.broker.topic.bytes.in.rate.1.min|io.confluent.kafka.server.partition.under.min.isr|io.confluent.kafka.server.partition.in.sync.replicas.count|io.confluent.telemetry.http.exporter.batches.dropped|io.confluent.telemetry.http.exporter.items.total|io.confluent.telemetry.http.exporter.items.succeeded|io.confluent.telemetry.http.exporter.send.time.total.millis|io.confluent.kafka.server.controller.leader.election.rate.(?!.*delta).*|io.confluent.telemetry.http.exporter.batches.failed|org.apache.kafka.consumer.(fetch.manager.fetch.latency.avg|connection.creation.total|fetch.manager.fetch.total|fetch.manager.bytes.consumed.rate)|org.apache.kafka.producer.(bufferpool.wait.ratio|record.queue.time.avg|request.latency.avg|produce.throttle.time.avg|connection.creation.total|request.total|topic.byte.rate)|org.apache.kafka.consumer.share.fetch.manager.(fetch.latency.avg|fetch.total|bytes.consumed.rate)
+      - confluent.telemetry.exporter._c3.type=http
+      - confluent.telemetry.exporter._c3.enabled=true
+      - confluent.telemetry.exporter._c3.client.base.url=http://controlcenter-0-internal.confluent.svc.cluster.local:9090/api/v1/otlp
+  dependencies:
+    kRaftController:
+      clusterRef:
+        name: kraftcontroller
+  podTemplate:
+    resources:
+      requests:
+        cpu: "200m"
+        memory: "1Gi"
+      limits:
+        cpu: "1000m"
+        memory: "2Gi"
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: SchemaRegistry
+metadata:
+  name: schemaregistry
+  namespace: confluent
+spec:
+  replicas: 1
+  image:
+    application: confluentinc/cp-schema-registry:8.3.1
+    init: confluentinc/confluent-init-container:3.3.0
+  podTemplate:
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "512Mi"
+      limits:
+        cpu: "500m"
+        memory: "1Gi"
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: ControlCenter
+metadata:
+  name: controlcenter
+  namespace: confluent
+  annotations:
+    platform.confluent.io/pod-overlay-configmap-name: c3-pod-overlay
+spec:
+  replicas: 1
+  dataVolumeCapacity: 2Gi
+  image:
+    application: confluentinc/cp-enterprise-control-center-next-gen:2.6.0
+    init: confluentinc/confluent-init-container:3.3.0
+  services:
+    prometheus:
+      image: confluentinc/cp-enterprise-prometheus:2.6.0
+      pvc:
+        dataVolumeCapacity: 1Gi
+    alertmanager:
+      image: confluentinc/cp-enterprise-alertmanager:2.6.0
+  dependencies:
+    schemaRegistry:
+      url: http://schemaregistry.confluent.svc.cluster.local:8081
+    connect:
+      - name: connect
+        url: http://connect.confluent.svc.cluster.local:8083
+    prometheusClient:
+      url: http://controlcenter-0-internal.confluent.svc.cluster.local:9090
+    alertManagerClient:
+      url: http://controlcenter-0-internal.confluent.svc.cluster.local:9093
+  configOverrides:
+    server:
+      - confluent.controlcenter.internal.topics.replication=1
+      - confluent.controlcenter.command.topic.replication=1
+      - confluent.monitoring.interceptor.topic.replication=1
+      - confluent.metrics.topic.replication=1
+      - confluent.controlcenter.prometheus.enable=true
+      - confluent.controlcenter.prometheus.rules.file=/etc/c3-alerts/prometheus.rules.yml
+      - confluent.controlcenter.alertmanager.config.file=/etc/c3-alerts/alertmanager.yml
+  podTemplate:
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "1.5Gi"
+      limits:
+        cpu: "2000m"
+        memory: "3Gi"
+    envVars:
+      - name: SHOULD_LOG_TO_FILE
+        value: "false"
+  mountedVolumes:
+    volumes:
+      - name: c3-alerts-vol
+        configMap:
+          name: controlcenter-alerts-config
+      - name: c3-alerts-writable-vol
+        emptyDir: {}
+    volumeMounts:
+      - name: c3-alerts-vol
+        mountPath: /etc/c3-alerts-ro
+      - name: c3-alerts-writable-vol
+        mountPath: /etc/c3-alerts
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: Connect
+metadata:
+  name: connect
+  namespace: confluent
+spec:
+  replicas: 1
+  image:
+    application: confluentinc/cp-server-connect:8.3.1
+    init: confluentinc/confluent-init-container:3.3.0
+  dependencies:
+    kafka:
+      bootstrapEndpoint: kafka:9071
+  build:
+    type: onDemand
+    onDemand:
+      plugins:
+        confluentHub:
+          - name: kafka-connect-datagen
+            owner: confluentinc
+            version: 0.7.2
+  configOverrides:
+    server:
+      - config.storage.replication.factor=1
+      - offset.storage.replication.factor=1
+      - status.storage.replication.factor=1
+  podTemplate:
+    resources:
+      requests:
+        cpu: "200m"
+        memory: "1Gi"
+      limits:
+        cpu: "2000m"
+        memory: "2Gi"
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: KafkaTopic
+metadata:
+  name: pageviews
+  namespace: confluent
+spec:
+  partitionCount: 1
+  replicas: 1
+  kafkaClusterRef:
+    name: kafka
+    namespace: confluent
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: Connector
+metadata:
+  name: datagen-pageviews
+  namespace: confluent
+spec:
+  class: io.confluent.kafka.connect.datagen.DatagenConnector
+  taskMax: 1
+  connectClusterRef:
+    name: connect
+  configs:
+    kafka.topic: "pageviews"
+    quickstart: "pageviews"
+    max.interval: "1000"
+    iterations: "10000000"
+    key.converter: "org.apache.kafka.connect.storage.StringConverter"
+    value.converter: "org.apache.kafka.connect.json.JsonConverter"
+    value.converter.schemas.enable: "false"
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: controlcenter-alerts-config
+  namespace: confluent
+data:
+  prometheus.rules.yml: |
+    groups:
+      - name: dummy-rules
+        rules:
+          - alert: DummyAlert
+            expr: vector(1)
+            labels:
+              severity: warning
+            annotations:
+              summary: "Dummy alert for initializing Control Center"
+  alertmanager.yml: |
+    global:
+      resolve_timeout: 5m
+    route:
+      group_by: ['alertname']
+      group_wait: 10s
+      group_interval: 10s
+      repeat_interval: 1h
+      receiver: 'null-receiver'
+    receivers:
+    - name: 'null-receiver'
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: c3-pod-overlay
+  namespace: confluent
+data:
+  pod-template.yaml: |
+    spec:
+      template:
+        spec:
+          initContainers:
+            - name: init-alerts-copier
+              image: confluentinc/confluent-init-container:3.3.0
+              command:
+                - sh
+                - -c
+                - cp -L -r /etc/c3-alerts-ro/* /etc/c3-alerts/ || true
+              volumeMounts:
+                - name: c3-alerts-vol
+                  mountPath: /etc/c3-alerts-ro
+                - name: c3-alerts-writable-vol
+                  mountPath: /etc/c3-alerts
